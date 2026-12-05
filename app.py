@@ -109,9 +109,17 @@ ON_VERCEL = bool(os.environ.get("VERCEL"))
 
 # Penyimpanan: Postgres bila ada DATABASE_URL (wajib di Vercel, filesystem-nya read-only),
 # selain itu SQLite di folder data/ (untuk dijalankan di komputer/HP sendiri).
-DATABASE_URL = next((os.environ[k].strip() for k in (
-    "LURA_DATABASE_URL", "DATABASE_URL_UNPOOLED", "POSTGRES_URL_NON_POOLING", "DATABASE_URL", "POSTGRES_URL")
-    if os.environ.get(k, "").strip()), "")
+def _find_database_url():
+    for k in ("LURA_DATABASE_URL", "DATABASE_URL_UNPOOLED", "POSTGRES_URL_NON_POOLING", "DATABASE_URL", "POSTGRES_URL"):
+        if os.environ.get(k, "").strip():
+            return os.environ[k].strip()
+    # Vercel bisa memberi awalan nama lain (mis. STORAGE_URL): cari nilai apa pun yang berbentuk URL Postgres
+    found = sorted(((0 if ("UNPOOLED" in k or "NON_POOLING" in k) else 1, k, v.strip()) for k, v in os.environ.items()
+                    if v.strip().startswith(("postgres://", "postgresql://"))))
+    return found[0][2] if found else ""
+
+
+DATABASE_URL = _find_database_url()
 USE_PG = DATABASE_URL.startswith(("postgres://", "postgresql://"))
 DATA_DIR = os.environ.get("LURA_DATA") or os.path.join(BASE_DIR, "data")
 DB_PATH = os.path.join(DATA_DIR, "lura.db")
@@ -225,7 +233,8 @@ def _open():
                          ssl_context=None if sslmode == "disable" else ssl.create_default_context(), timeout=15)
         return _Conn(raw, True)
     if ON_VERCEL:
-        raise RuntimeError("Database belum disiapkan di server (set DATABASE_URL). Lihat README bagian Vercel.")
+        print("[LURA] Tidak ada URL database Postgres di environment variables.", flush=True)
+        raise RuntimeError("Database belum disiapkan di server. Hubungkan database Neon di tab Storage Vercel, lalu Redeploy.")
     os.makedirs(DATA_DIR, exist_ok=True)
     raw = sqlite3.connect(DB_PATH, timeout=10, isolation_level=None)  # autocommit; transaksi lewat begin()
     raw.row_factory = sqlite3.Row
