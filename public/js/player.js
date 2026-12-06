@@ -159,6 +159,7 @@ function positionVideo(){
 function setVideoMode(v){
   if(v&&qi<0)return toast('Putar lagu dulu');
   videoMode=v;
+  if(v&&panelMode&&(panelMode==='l'||isMobile()))closePanel(); // video & lirik/antrean tidak boleh tumpang tindih
   $('#fModeA').classList.toggle('on',!v);$('#fModeV').classList.toggle('on',v);
   $('#bVid').classList.toggle('on',v);$('#full').classList.toggle('vid',v);
   const box=$('#ytbox');
@@ -312,6 +313,7 @@ function closePanel(){
   paintPanelChips();
 }
 async function openPanel(mode){
+  if(videoMode&&(mode==='l'||isMobile()))setVideoMode(false); // buka lirik -> video otomatis tertutup
   panelMode=mode;const p=$('#panel');p.classList.add('open');
   p.classList.toggle('lyr',mode==='l');p.classList.toggle('q',mode==='q');
   document.body.classList.add('panel-open');paintPanelChips();
@@ -473,4 +475,27 @@ function openLyrPicker(q0){
   });
   const inp=$('#lpQ');if(inp)inp.onkeydown=e=>{if(e.key==='Enter')search()};
   search();
+}
+
+
+/* --- latar belakang: pemutar YouTube embed sering dijeda browser saat layar mati / pindah aplikasi --- */
+let wasPlaying=false;
+const ytState=()=>(ready&&player&&player.getPlayerState)?player.getPlayerState():-1;
+const isPlaying_=()=>engine==='aud'?!aud.paused:ytState()===1;
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){wasPlaying=isPlaying_();return}
+  // kembali ke aplikasi: lanjutkan kalau tadi sedang main lalu dijeda browser
+  if(wasPlaying&&!isPlaying_()){
+    setTimeout(()=>{try{engine==='aud'?aud.play().catch(()=>{}):player.playVideo()}catch(e){}},300);
+  }
+});
+/* saat tersembunyi dan YouTube terjeda sendiri (bukan oleh pengguna), coba lanjutkan */
+setInterval(()=>{
+  if(!document.hidden||!wasPlaying||engine!=='yt')return;
+  if(ytState()===2){try{player.playVideo()}catch(e){}}
+},1500);
+if('mediaSession' in navigator){
+  const ms=navigator.mediaSession;
+  try{ms.setActionHandler('play',()=>{engine==='aud'?aud.play():player.playVideo();wasPlaying=true});
+      ms.setActionHandler('pause',()=>{engine==='aud'?aud.pause():player.pauseVideo();wasPlaying=false})}catch(e){}
 }
