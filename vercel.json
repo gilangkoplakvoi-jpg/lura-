@@ -3,5 +3,12 @@
   "regions": ["sin1"],
   "functions": {
     "app.py": { "maxDuration": 60 }
-  }
+  },
+  "rewrites": [
+    { "source": "/api/audio/:vid", "destination": "https://desktop-cqcrcka.tail43afe9.ts.net/api/audio/:vid" },
+    { "source": "/api/prefetch/:vid", "destination": "https://desktop-cqcrcka.tail43afe9.ts.net/api/prefetch/:vid" },
+    { "source": "/api/why/:vid", "destination": "https://desktop-cqcrcka.tail43afe9.ts.net/api/why/:vid" },
+    { "source": "/api/diag", "destination": "https://desktop-cqcrcka.tail43afe9.ts.net/api/diag" },
+    { "source": "/api/capabilities", "destination": "https://desktop-cqcrcka.tail43afe9.ts.net/api/capabilities" }
+  ]
 }
